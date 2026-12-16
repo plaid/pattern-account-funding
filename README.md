@@ -176,7 +176,7 @@ The application server is written in JavaScript using [Node.js][nodejs] and [Exp
 
 ### Associating users with Plaid items and access tokens
 
-Plaid does not have a user data object for tying multiple items together, so it is up to application developers to define that relationship. For an example of this, see the [root items route][items-routes] (used to store new items) and the [users routes][users-routes].
+Your app needs to keep track of which items belong to which of its users. For an example of this, see the [root items route][items-routes] (used to store new items) and the [users routes][users-routes].
 
 ### Using webhook to test update mode in Link.
 
