@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Callout } from './ui/Callout.tsx';
 import { Button } from './ui/Button.tsx';
-import { Institution } from 'plaid/dist/api';
+import type { Plaid } from 'plaid';
 
 import { setItemToBadState } from '../services/api.tsx';
 import LinkButton from './LinkButton.tsx';
@@ -32,7 +32,9 @@ interface Props {
 const Item: React.FC<Props> = (props: Props) => {
   const [numOfItems, setNumOfItems] = useState(0);
   const [token, setToken] = useState<string | null>('');
-  const [institution, setInstitution] = useState<Institution | null>(null);
+  const [institution, setInstitution] = useState<Plaid.Institution | null>(
+    null
+  );
 
   const { itemsByUser, getItemsByUser, deleteItemById } = useItems();
   const { deleteAccountsByItemId } = useAccounts();

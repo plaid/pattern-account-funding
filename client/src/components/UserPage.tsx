@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { Link, RouteComponentProps } from 'react-router-dom';
-import { Institution } from 'plaid/dist/api';
+import type { Plaid } from 'plaid';
 import { toast } from 'react-toastify';
 
 import {
@@ -45,7 +45,9 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
   const [item, setItem] = useState<ItemType | null>(null);
   const [numOfItems, setNumOfItems] = useState(0);
   const [account, setAccount] = useState<AccountType | null>(null);
-  const [institution, setInstitution] = useState<Institution | null>(null);
+  const [institution, setInstitution] = useState<Plaid.Institution | null>(
+    null
+  );
   const [isIdentityChecked, setIsIdentityChecked] = useState(
     user.identity_check
   );

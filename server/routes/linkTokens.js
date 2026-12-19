@@ -66,29 +66,26 @@ router.post(
         linkTokenParams.redirect_uri = redirectUri;
       }
       const createResponse = await plaid.linkTokenCreate(linkTokenParams);
-      res.json(createResponse.data);
+      res.json(createResponse);
     } catch (err) {
       console.log(
         'error while fetching client token',
-        err.response?.data || err.message || err
+        err.body || err.message || err
       );
 
-      let errorMessage =
-        err.message || 'An error occurred while creating link token';
+      const keysMissingOrInvalid =
+        err.body?.error_code === 'INVALID_API_KEYS' ||
+        (err.body?.error_code === 'MISSING_FIELDS' &&
+          /client_id|secret/.test(err.body.error_message)) ||
+        (err.message && err.message.includes('PLAID_SECRET'));
+      const errorMessage = keysMissingOrInvalid
+        ? 'Plaid API keys are missing or invalid. Please set PLAID_CLIENT_ID and PLAID_SECRET_SANDBOX in your .env file.'
+        : err.message || 'An error occurred while creating link token';
 
-      if (
-        err.message &&
-        (err.message.includes('PLAID-CLIENT-ID') ||
-          err.message.includes('PLAID-SECRET'))
-      ) {
-        errorMessage =
-          'Plaid API keys are not configured. Please add PLAID_CLIENT_ID and PLAID_SECRET_SANDBOX to your .env file.';
-      }
-
-      const errorResponse = err.response?.data || {
-        error: 'Internal Server Error',
-        message: errorMessage,
-      };
+      const errorResponse =
+        !keysMissingOrInvalid && err.body
+          ? err.body
+          : { error: 'Internal Server Error', message: errorMessage };
       res.status(500).json(errorResponse);
     }
   })
