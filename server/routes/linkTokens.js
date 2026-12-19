@@ -66,11 +66,11 @@ router.post(
         linkTokenParams.redirect_uri = redirectUri;
       }
       const createResponse = await plaid.linkTokenCreate(linkTokenParams);
-      res.json(createResponse.data);
+      res.json(createResponse);
     } catch (err) {
       console.log(
         'error while fetching client token',
-        err.response?.data || err.message || err
+        err.body || err.message || err
       );
 
       let errorMessage =
@@ -78,14 +78,14 @@ router.post(
 
       if (
         err.message &&
-        (err.message.includes('PLAID-CLIENT-ID') ||
-          err.message.includes('PLAID-SECRET'))
+        (err.message.includes('PLAID_CLIENT_ID') ||
+          err.message.includes('PLAID_SECRET'))
       ) {
         errorMessage =
           'Plaid API keys are not configured. Please add PLAID_CLIENT_ID and PLAID_SECRET_SANDBOX to your .env file.';
       }
 
-      const errorResponse = err.response?.data || {
+      const errorResponse = err.body || {
         error: 'Internal Server Error',
         message: errorMessage,
       };

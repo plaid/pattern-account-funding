@@ -3,7 +3,7 @@
  */
 
 const forEach = require('lodash/forEach');
-const { Configuration, PlaidApi, PlaidEnvironments } = require('plaid');
+const { PlaidClient, PlaidEnvironment, PlaidError } = require('plaid');
 
 const { prettyPrintResponse } = require('./util');
 const {
@@ -79,21 +79,22 @@ const noAccessTokenLogger = async (
   }
 };
 
-// Plaid client methods used in this app, mapped to their appropriate logging functions.
+// Plaid client methods used in this app, mapped to the SDK resource and method they call and
+// their appropriate logging functions.
 
 const clientMethodLoggingFns = {
-  institutionsGet: noAccessTokenLogger,
-  institutionsGetById: noAccessTokenLogger,
-  itemPublicTokenExchange: noAccessTokenLogger,
-  itemRemove: defaultLogger,
-  linkTokenCreate: noAccessTokenLogger,
-  transactionsGet: defaultLogger,
-  sandboxItemResetLogin: defaultLogger,
-  authGet: defaultLogger,
-  identityGet: defaultLogger,
-  accountsBalanceGet: defaultLogger,
-  processorTokenCreate: defaultLogger,
-  signalEvaluate: defaultLogger,
+  institutionsGet: ['institutions', 'get', noAccessTokenLogger],
+  institutionsGetById: ['institutions', 'getById', noAccessTokenLogger],
+  itemPublicTokenExchange: ['item', 'exchangePublicToken', noAccessTokenLogger],
+  itemRemove: ['item', 'remove', defaultLogger],
+  linkTokenCreate: ['link', 'createToken', noAccessTokenLogger],
+  transactionsGet: ['transactions', 'get', defaultLogger],
+  sandboxItemResetLogin: ['sandbox', 'resetItemLogin', defaultLogger],
+  authGet: ['auth', 'get', defaultLogger],
+  identityGet: ['identity', 'get', defaultLogger],
+  accountsBalanceGet: ['accounts', 'getBalance', defaultLogger],
+  processorTokenCreate: ['processor', 'createToken', defaultLogger],
+  signalEvaluate: ['signal', 'evaluate', defaultLogger],
 };
 // Wrapper for the Plaid client. This allows us to easily log data for all Plaid client requests.
 class PlaidClientWrapper {
@@ -106,34 +107,40 @@ class PlaidClientWrapper {
       );
     }
 
-    const configuration = new Configuration({
-      basePath: PlaidEnvironments[PLAID_ENV],
-      baseOptions: {
-        headers: {
-          'PLAID-CLIENT-ID': PLAID_CLIENT_ID,
-          'PLAID-SECRET': PLAID_SECRET,
-          'Plaid-Version': '2020-09-14',
-        },
-      },
+    this.client = new PlaidClient({
+      environment:
+        PLAID_ENV === 'production'
+          ? PlaidEnvironment.Production
+          : PlaidEnvironment.Sandbox,
+      clientId: PLAID_CLIENT_ID,
+      secret: PLAID_SECRET,
+      version: '2020-09-14',
     });
 
-    this.client = new PlaidApi(configuration);
-
     // Wrap the Plaid client methods to add a logging function.
-    forEach(clientMethodLoggingFns, (logFn, method) => {
-      this[method] = this.createWrappedClientMethod(method, logFn);
+    forEach(clientMethodLoggingFns, ([resource, method, logFn], name) => {
+      this[name] = this.createWrappedClientMethod(
+        name,
+        resource,
+        method,
+        logFn
+      );
     });
   }
 
   // Allows us to log API request data for troubleshooting purposes.
-  createWrappedClientMethod(clientMethod, log) {
+  createWrappedClientMethod(clientMethod, resource, method, log) {
     return async (...args) => {
       try {
-        const res = await this.client[clientMethod](...args);
+        const res = await this.client[resource][method](...args);
         await log(clientMethod, args, res);
         return res;
       } catch (err) {
-        await log(clientMethod, args, err.response.data);
+        await log(
+          clientMethod,
+          args,
+          (err instanceof PlaidError && err.body) || { message: err.message }
+        );
         throw err;
       }
     };

@@ -105,8 +105,8 @@ router.post(
     const response = await plaid.itemPublicTokenExchange({
       public_token: publicToken,
     });
-    const accessToken = response.data.access_token;
-    const itemId = response.data.item_id;
+    const accessToken = response.access_token;
+    const itemId = response.item_id;
     const newItem = await createItem(
       institutionId,
       accessToken,
@@ -161,18 +161,18 @@ router.post(
     };
     if (isIdentity) {
       const identityResponse = await plaid.identityGet(authAndIdRequest);
-      emails = identityResponse.data.accounts[0].owners[0].emails.map(
+      emails = identityResponse.accounts[0].owners[0].emails.map(
         email => email.data
       );
 
-      ownerNames = identityResponse.data.accounts[0].owners[0].names;
+      ownerNames = identityResponse.accounts[0].owners[0].names;
       const fullName = ownerNames[0].split(' ');
       [firstName] = fullName;
       lastName = fullName[fullName.length - 1];
 
       if (isProcessor) {
         // in this case, authGet will not be called, so we'll need the balance from the identity call.
-        balances = identityResponse.data.accounts[0].balances;
+        balances = identityResponse.accounts[0].balances;
       }
     }
     // processorToken is only set if VITE_IS_PROCESSOR is true in .env file
@@ -182,8 +182,8 @@ router.post(
 
     if (!isProcessor) {
       const authResponse = await plaid.authGet(authAndIdRequest);
-      [authNumbers] = authResponse.data.numbers.ach;
-      balances = authResponse.data.accounts[0].balances;
+      [authNumbers] = authResponse.numbers.ach;
+      balances = authResponse.accounts[0].balances;
     } else {
       const processorRequest = {
         access_token: accessToken,
@@ -192,7 +192,7 @@ router.post(
       };
       const processorTokenResponse =
         await plaid.processorTokenCreate(processorRequest);
-      processorToken = processorTokenResponse.data.processor_token;
+      processorToken = processorTokenResponse.processor_token;
 
       // create Dwolla Customer and obtain customer url
       customerUrl = await createDwollaCustomer(firstName, lastName);
@@ -343,7 +343,7 @@ router.put(
     };
 
     const balanceResponse = await plaid.accountsBalanceGet(balanceRequest);
-    const account = balanceResponse.data.accounts[0];
+    const account = balanceResponse.accounts[0];
 
     const updatedAccount = await updateBalances(
       accountId,
@@ -408,10 +408,10 @@ router.post(
 
     const signalResponse = await plaid.signalEvaluate(signalRequest);
 
-    const { ruleset } = signalResponse.data;
+    const { ruleset } = signalResponse;
     const outcome = ruleset?.result;
     const isAccepted = outcome?.toUpperCase() === 'ACCEPT';
-    const coreAttributes = signalResponse.data.core_attributes || {};
+    const coreAttributes = signalResponse.core_attributes || {};
 
     // Return the complete signal evaluation result
     res.json({
@@ -421,8 +421,8 @@ router.post(
       client_transaction_id: clientTransactionId,
       core_attributes: coreAttributes,
       ruleset,
-      scores: signalResponse.data.scores,
-      warnings: signalResponse.data.warnings,
+      scores: signalResponse.scores,
+      warnings: signalResponse.warnings,
     });
   })
 );
@@ -492,9 +492,9 @@ router.post(
       });
       // Update item status immediately (webhook may not arrive if ngrok expired)
       await updateItemStatus(itemId, 'bad');
-      res.json(resetResponse.data);
+      res.json(resetResponse);
     } catch (error) {
-      if (error.response && error.response.status === 400) {
+      if (error.statusCode === 400) {
         console.log(
           'Ngrok webhook addresses are only valid for 2 hours and only during the session in which an item is created; for previously created items, no webhook will be received from the call to sandboxItemResetLogin. If your current session has been longer than 2 hours, restart your server to test the item reset login.  Otherwise, create a new item to test. For more information, see the troubleshooting guide in the readme file.'
         );

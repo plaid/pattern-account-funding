@@ -33,7 +33,7 @@ router.get(
     };
 
     const response = await plaid.institutionsGet(request);
-    const { institutions } = response.data;
+    const { institutions } = response;
     res.json(toArray(institutions));
   })
 );
@@ -56,7 +56,7 @@ router.get(
       },
     };
     const response = await plaid.institutionsGetById(request);
-    const { institution } = response.data;
+    const { institution } = response;
     const loggedFields = [
       'country_codes',
       'institution_id',
@@ -67,12 +67,9 @@ router.get(
       'routing_numbers',
       'url',
     ];
-    const responseData = {
-      data: Object.fromEntries(
-        loggedFields.map(field => [field, institution[field]])
-      ),
-    };
-    prettyPrintResponse(responseData);
+    prettyPrintResponse(
+      Object.fromEntries(loggedFields.map(field => [field, institution[field]]))
+    );
     res.json(toArray(institution));
   })
 );

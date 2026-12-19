@@ -89,7 +89,7 @@ const validItemStatuses = new Set(['good', 'bad']);
 const isValidItemStatus = status => validItemStatuses.has(status);
 
 const prettyPrintResponse = response => {
-  console.log(util.inspect(response.data, { colors: true, depth: 4 }));
+  console.log(util.inspect(response, { colors: true, depth: 4 }));
 };
 
 module.exports = {

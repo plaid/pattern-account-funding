@@ -3,6 +3,7 @@
  */
 
 const Boom = require('@hapi/boom');
+const { PlaidError } = require('plaid');
 
 /**
  * A higher-order function that wraps an async callback to properly trigger the
@@ -34,25 +35,24 @@ const errorHandler = (err, req, res, next) => {
   console.error('Error details:', err);
   console.error('Error stack:', err.stack);
 
-  // handle errors from the Plaid api (SDK v39+ uses response.data structure)
-  if (error.response && error.response.data) {
+  // handle errors from the Plaid api, and from Dwolla, which is called with axios
+  const isPlaidError = error instanceof PlaidError;
+  const upstreamBody = isPlaidError ? error.body : error.response?.data;
+  if (upstreamBody) {
     const {
       error_type: errorType,
       error_code: errorCode,
       error_message: errorMessage,
       display_message: displayMessage,
-    } = error.response.data;
-    const statusCode = error.response.status || 500;
+    } = upstreamBody;
+    const statusCode =
+      (isPlaidError ? error.statusCode : error.response.status) || 500;
     const message = displayMessage || errorMessage || 'Plaid API error';
     const baseError = new Error(message);
     error = Boom.boomify(baseError, {
       statusCode,
       data: { error_type: errorType, error_code: errorCode },
     });
-  } else if (error.name === 'PlaidError') {
-    // Fallback for older SDK versions
-    const baseError = new Error(error.error_message);
-    error = Boom.boomify(baseError, { statusCode: error.status_code });
   }
 
   // handle standard javascript errors.
@@ -68,9 +68,8 @@ const errorHandler = (err, req, res, next) => {
     // upstream responses with an empty body, because anything with a body
     // is already claimed by the branch above, which re-emits the upstream
     // status. Plaid errors want exactly that, so this cannot simply be
-    // hoisted — and isAxiosError cannot separate Plaid from Dwolla, since
-    // the Plaid SDK is itself axios. An upstream Dwolla failure therefore
-    // still reaches the caller with the vendor's own status.
+    // hoisted. An upstream Dwolla failure therefore still reaches the caller
+    // with the vendor's own status.
     const status = error.status || error.statusCode;
     const isClientError =
       !error.isAxiosError &&
