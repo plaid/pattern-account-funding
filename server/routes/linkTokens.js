@@ -79,7 +79,8 @@ router.post(
           /client_id|secret/.test(err.body.error_message)) ||
         (err.message && err.message.includes('PLAID_SECRET'));
       const errorMessage = keysMissingOrInvalid
-        ? 'Plaid API keys are missing or invalid. Please set PLAID_CLIENT_ID and PLAID_SECRET_SANDBOX in your .env file.'
+        ? 'Plaid API keys are missing or invalid. Please set PLAID_CLIENT_ID and ' +
+          'PLAID_SECRET_SANDBOX in your .env file.'
         : err.message || 'An error occurred while creating link token';
 
       const errorResponse =
