@@ -133,6 +133,21 @@ router.post(
         statusCode: 400,
       });
     }
+
+    // identity_check is reset whenever the user's name, email or linked account changes, so a
+    // passing result still applies and there's no need to pay for another /identity/match call
+    if (user.identity_check) {
+      res.json({
+        identity_available: true,
+        identity_check: true,
+        name_match: true,
+        email_match: true,
+        name_score: null,
+        email_score: null,
+      });
+      return;
+    }
+
     const { plaid_access_token: accessToken } = await retrieveItemById(
       account.item_id
     );
