@@ -2,11 +2,11 @@
 
 ![Plaid Pattern client][client-img]
 
-This is a sample Account Funding application demonstrating an end-to-end [Plaid][plaid] integration, focused on using the auth (or working with a Plaid partner using processor tokens), identity and balance endpoints to safely transfer funds.
+This is a sample Account Funding application demonstrating an end-to-end [Plaid][plaid] integration, focused on using the auth (or working with a Plaid partner using processor tokens), identity, Identity Match, and balance endpoints to safely transfer funds.
 
 The full Plaid collection of related sample apps includes:
 
-[Plaid Pattern Account Funding App](https://github.com/plaid/pattern-account-funding) - (you are here) Demonstrates the Plaid Auth, Balance / Signal, and Identity APIs
+[Plaid Pattern Account Funding App](https://github.com/plaid/pattern-account-funding) - (you are here) Demonstrates the Plaid Auth, Balance / Signal, Identity, and Identity Match APIs
 
 [Plaid Auth tutorial app](https://github.com/plaid/tutorial-resources/tree/main) - Demonstrates the Auth API in more depth (including micro-deposit-based verification) but does NOT include Balance / Signal or Identity APIs. Has an accompanying [video tutorial](https://www.youtube.com/watch?v=FlZ5nzlIq74).
 
@@ -209,6 +209,8 @@ This sample app uses Dwolla sandbox to demonstrate the transferring of funds wit
 5. Finally, set `VITE_IS_PROCESSOR` to `true` in the .env file and restart the client.
 
 ### Verifying and transferring funds
+
+Before allowing transfers, the app checks that the user owns the linked account by sending their name and email to `/identity/match` and requiring a score of at least 70 for each. Identity Match is a separate product from Identity; see [Identity Match](https://plaid.com/docs/identity/#identity-match).
 
 This sample app uses Signal Rulesets to evaluate transfer risk before allowing funds to be transferred. These Rulesets can be powered by either Balance or Signal Transaction Scores. To learn more, see the [Ruleset docs](https://plaid.com/docs/signal/signal-rules/).
 
