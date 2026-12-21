@@ -137,16 +137,28 @@ router.post(
       account.item_id
     );
 
-    const matchResponse = await plaid.identityMatch({
-      access_token: accessToken,
-      user: {
-        legal_name: user.fullname,
-        email_address: user.email,
-      },
-      options: {
-        account_ids: [account.plaid_account_id],
-      },
-    });
+    let matchResponse;
+    try {
+      matchResponse = await plaid.identityMatch({
+        access_token: accessToken,
+        user: {
+          legal_name: user.fullname,
+          email_address: user.email,
+        },
+        options: {
+          account_ids: [account.plaid_account_id],
+        },
+      });
+    } catch (err) {
+      // identity is in required_if_supported_products, so some Items (e.g. from banks that
+      // don't support Identity) can't be checked. Ownership stays unverified for those.
+      if (err.body?.error_code !== 'PRODUCTS_NOT_SUPPORTED') {
+        throw err;
+      }
+      await updateIdentityCheck(userId, false);
+      res.json({ identity_available: false, identity_check: false });
+      return;
+    }
     const { legal_name: legalName, email_address: emailAddress } =
       matchResponse.accounts[0];
     const nameScore = legalName?.score ?? null;
@@ -158,6 +170,7 @@ router.post(
 
     await updateIdentityCheck(userId, identityCheck);
     res.json({
+      identity_available: true,
       identity_check: identityCheck,
       name_match: nameMatch,
       email_match: emailMatch,

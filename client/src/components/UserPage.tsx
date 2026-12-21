@@ -23,6 +23,7 @@ import {
   getAppFundsByUser,
 } from '../services/api.tsx';
 import Banner from './Banner.tsx';
+import { Callout } from './ui/Callout.tsx';
 import Item from './Item.tsx';
 import ErrorMessage from './ErrorMessage.tsx';
 import ConfirmIdentityForm from './ConfirmIdentityForm.tsx';
@@ -55,6 +56,7 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
   const [emailMatch, setEmailMatch] = useState(false);
   const [nameScore, setNameScore] = useState<number | null>(null);
   const [emailScore, setEmailScore] = useState<number | null>(null);
+  const [identityAvailable, setIdentityAvailable] = useState(true);
   const [identityHasBeenChecked, setIdentityHasBeenChecked] = useState(false);
   const [showRetryForm, setShowRetryForm] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -201,6 +203,7 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     const checkIdentity = async () => {
       try {
         const { data } = await matchIdentityByUser(userId);
+        setIdentityAvailable(data.identity_available);
         setNameMatch(data.name_match);
         setEmailMatch(data.email_match);
         setNameScore(data.name_score);
@@ -294,7 +297,17 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
       <ErrorMessage />
       {numOfItems > 0 &&
         identityHasBeenChecked &&
-        user.should_verify_identity && (
+        user.should_verify_identity &&
+        !identityAvailable && (
+          <Callout warning>
+            This bank did not provide identity data, so account ownership could
+            not be verified. Transfer capabilities blocked.
+          </Callout>
+        )}
+      {numOfItems > 0 &&
+        identityHasBeenChecked &&
+        user.should_verify_identity &&
+        identityAvailable && (
           <>
             <IdentityVerificationResults
               userFullname={user.fullname}

@@ -177,19 +177,27 @@ router.post(
       unofficial_currency_code: null,
     };
     if (isIdentity) {
-      const identityResponse = await plaid.identityGet(authAndIdRequest);
-      emails = identityResponse.accounts[0].owners[0].emails.map(
-        email => email.data
-      );
+      try {
+        const identityResponse = await plaid.identityGet(authAndIdRequest);
+        emails = identityResponse.accounts[0].owners[0].emails.map(
+          email => email.data
+        );
 
-      ownerNames = identityResponse.accounts[0].owners[0].names;
-      const fullName = ownerNames[0].split(' ');
-      [firstName] = fullName;
-      lastName = fullName[fullName.length - 1];
+        ownerNames = identityResponse.accounts[0].owners[0].names;
+        const fullName = ownerNames[0].split(' ');
+        [firstName] = fullName;
+        lastName = fullName[fullName.length - 1];
 
-      if (isProcessor) {
-        // in this case, authGet will not be called, so we'll need the balance from the identity call.
-        balances = identityResponse.accounts[0].balances;
+        if (isProcessor) {
+          // in this case, authGet will not be called, so we'll need the balance from the identity call.
+          balances = identityResponse.accounts[0].balances;
+        }
+      } catch (err) {
+        // identity is in required_if_supported_products, so Items from banks that don't
+        // support Identity won't have it; leave identity info null for those.
+        if (err.body?.error_code !== 'PRODUCTS_NOT_SUPPORTED') {
+          throw err;
+        }
       }
     }
     // processorToken is only set if VITE_IS_PROCESSOR is true in .env file
