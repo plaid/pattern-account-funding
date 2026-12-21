@@ -155,7 +155,7 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
   }, [userId, getAppFund]);
 
   // primitive values so the check below re-runs only when the account or the user's
-  // name or email changes, since each /identity/match call is billed
+  // name or email changes
   const accountId = account?.id;
   const {
     should_verify_identity: shouldVerifyIdentity,

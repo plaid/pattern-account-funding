@@ -385,8 +385,7 @@ router.put(
       });
       const processorToken = processorTokenResponse.processor_token;
 
-      // create and save the new funding source before removing the old one, so a failure
-      // partway through never leaves the account pointing at a removed funding source
+      // add the new funding source before removing the old one, in case a step fails
       const fundingSourceUrl = await createDwollaCustomerFundingSource(
         account,
         account.cust_url,
@@ -400,10 +399,7 @@ router.put(
       try {
         await removeDwollaFundingSource(account.funding_source_url);
       } catch (err) {
-        console.error(
-          `Unable to remove old Dwolla funding source ${account.funding_source_url}:`,
-          err.response?.data || err.message
-        );
+        console.error('Unable to remove old Dwolla funding source:', err);
       }
     }
 
@@ -486,7 +482,7 @@ router.post(
     const coreAttributes = signalResponse.core_attributes || {};
 
     // /signal/evaluate already returns real-time balances, so store those instead of
-    // paying for a separate /accounts/balance/get call
+    // making a separate /accounts/balance/get call
     let account = null;
     if (
       coreAttributes.available_balance != null ||
