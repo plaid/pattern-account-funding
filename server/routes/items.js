@@ -33,6 +33,18 @@ const { DWOLLA_ACCESS_TOKEN } = process.env;
 const { DWOLLA_MASTER_ACCOUNT_ID } = process.env;
 const DWOLLA_BASE_URL = 'https://api-sandbox.dwolla.com';
 
+// transfers from an Item that needs update mode may use stale account numbers and fail or be returned
+const assertItemIsGood = item => {
+  if (item.status !== 'good') {
+    throw Boom.boomify(
+      new Error(
+        'Your bank connection needs to be updated. Use Update Login before transferring funds.'
+      ),
+      { statusCode: 409 }
+    );
+  }
+};
+
 /**
  * First exchanges a public token for a private token via the Plaid API and
  * stores the newly created item in the DB.  Then fetches auth data or processor token and identity data from
@@ -262,6 +274,7 @@ router.post(
   '/makeTransfer',
   asyncWrapper(async (req, res) => {
     const { fundingSourceUrl, amount, itemId } = req.body;
+    assertItemIsGood(await retrieveItemById(itemId));
 
     const transferResponse = await axios.post(
       `${DWOLLA_BASE_URL}/transfers`,
@@ -435,7 +448,9 @@ router.post(
       });
     }
 
-    const { plaid_access_token: accessToken } = await retrieveItemById(itemId);
+    const item = await retrieveItemById(itemId);
+    assertItemIsGood(item);
+    const { plaid_access_token: accessToken } = item;
     const { RULESET_KEY } = process.env;
 
     if (!RULESET_KEY) {

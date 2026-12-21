@@ -43,18 +43,12 @@ const Transfers: React.FC<Props> = (props: Props) => {
     itemId: number
   ) => {
     // endpoint to make Dwolla transfer call
-    try {
-      const createTransfer = await makeTransfer(
-        funding_source_url,
-        amount,
-        itemId
-      );
-      return createTransfer.data.transfer.amount;
-    } catch (e) {
-      if (e instanceof Error) {
-        console.error('error', e.message);
-      }
-    }
+    const createTransfer = await makeTransfer(
+      funding_source_url,
+      amount,
+      itemId
+    );
+    return createTransfer.data.transfer.amount;
   };
 
   const completeAchTransfer = (amount: number, accountId: string) => {
