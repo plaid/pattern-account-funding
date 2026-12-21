@@ -484,20 +484,28 @@ router.post(
     };
 
     let signalResponse;
+    let isLoginRequired;
     try {
       signalResponse = await plaid.signalEvaluate(signalRequest);
+      // the evaluation can still succeed, using older data, with a warning instead of an error
+      isLoginRequired = (signalResponse.warnings || []).some(
+        warning => warning.warning_code === 'ITEM_LOGIN_REQUIRED'
+      );
     } catch (err) {
-      // this call is the app's only regular check of the Item, so handle a login error the same
-      // way as an ITEM_LOGIN_REQUIRED webhook
-      if (err.body?.error_code === 'ITEM_LOGIN_REQUIRED') {
-        await updateItemStatus(item.id, 'bad');
-        req.io.emit('ERROR', {
-          itemId: item.id,
-          errorCode: err.body.error_code,
-        });
-        throw itemNeedsUpdateError();
+      if (err.body?.error_code !== 'ITEM_LOGIN_REQUIRED') {
+        throw err;
       }
-      throw err;
+      isLoginRequired = true;
+    }
+    // this call is the app's only regular check of the Item, so handle a login error the same
+    // way as an ITEM_LOGIN_REQUIRED webhook
+    if (isLoginRequired) {
+      await updateItemStatus(item.id, 'bad');
+      req.io.emit('ERROR', {
+        itemId: item.id,
+        errorCode: 'ITEM_LOGIN_REQUIRED',
+      });
+      throw itemNeedsUpdateError();
     }
 
     const { ruleset } = signalResponse;
