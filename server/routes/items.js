@@ -33,15 +33,18 @@ const { DWOLLA_ACCESS_TOKEN } = process.env;
 const { DWOLLA_MASTER_ACCOUNT_ID } = process.env;
 const DWOLLA_BASE_URL = 'https://api-sandbox.dwolla.com';
 
+const itemNeedsUpdateError = () =>
+  Boom.boomify(
+    new Error(
+      'Your bank connection needs to be updated. Use Update Login before transferring funds.'
+    ),
+    { statusCode: 409 }
+  );
+
 // transfers from an Item that needs update mode may use stale account numbers and fail or be returned
 const assertItemIsGood = item => {
   if (item.status !== 'good') {
-    throw Boom.boomify(
-      new Error(
-        'Your bank connection needs to be updated. Use Update Login before transferring funds.'
-      ),
-      { statusCode: 409 }
-    );
+    throw itemNeedsUpdateError();
   }
 };
 
@@ -480,7 +483,22 @@ router.post(
       ruleset_key: RULESET_KEY,
     };
 
-    const signalResponse = await plaid.signalEvaluate(signalRequest);
+    let signalResponse;
+    try {
+      signalResponse = await plaid.signalEvaluate(signalRequest);
+    } catch (err) {
+      // this call is the app's only regular check of the Item, so handle a login error the same
+      // way as an ITEM_LOGIN_REQUIRED webhook
+      if (err.body?.error_code === 'ITEM_LOGIN_REQUIRED') {
+        await updateItemStatus(item.id, 'bad');
+        req.io.emit('ERROR', {
+          itemId: item.id,
+          errorCode: err.body.error_code,
+        });
+        throw itemNeedsUpdateError();
+      }
+      throw err;
+    }
 
     const { ruleset } = signalResponse;
     const outcome = ruleset?.result;
