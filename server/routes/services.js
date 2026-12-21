@@ -31,7 +31,7 @@ router.get(
 
 /**
  * Handles incoming webhooks from Plaid.
- * https://plaid.com/docs/#webhooks
+ * https://plaid.com/docs/api/webhooks/
  */
 router.post(
   '/webhook',
@@ -39,7 +39,7 @@ router.post(
     const { webhook_type: webhookType } = req.body;
     const { io } = req;
     const type = webhookType.toLowerCase();
-    // There are five types of webhooks: AUTH, TRANSACTIONS, ITEM, INCOME, and ASSETS.
+    // Only ITEM webhooks are handled; all other types go to unhandledWebhook.
     const webhookHandlerMap = {
       item: handleItemWebhook,
     };
