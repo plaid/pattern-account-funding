@@ -15,7 +15,6 @@ const {
   updateBalances,
   updateAuthNumbers,
   updateProcessorToken,
-  updateIdentityCheck,
   createTransfer,
 } = require('../db/queries');
 const { asyncWrapper } = require('../middleware');
@@ -259,8 +258,6 @@ router.post(
       customerUrl,
       fundingSourceUrl
     );
-    // a new account needs its own ownership check
-    await updateIdentityCheck(userId, false);
 
     res.json({
       items: sanitizeItems(newItem),

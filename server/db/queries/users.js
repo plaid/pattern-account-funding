@@ -59,7 +59,7 @@ const updateIdentityCheck = async (userId, identityCheck) => {
  */
 const updateUserInfo = async (userId, fullname, email) => {
   const query = {
-    text: 'UPDATE users SET fullname = $2, email = $3, identity_check = false WHERE id = $1',
+    text: 'UPDATE users SET fullname = $2, email = $3 WHERE id = $1',
     values: [userId, fullname, email],
   };
   await db.query(query);
