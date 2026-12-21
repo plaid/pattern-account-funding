@@ -24,9 +24,6 @@ router.post(
       const { userId, itemId, isIdentity } = req.body;
       let accessToken = null;
       let products = ['auth', 'signal']; // signal is recommended even if just using balance
-      if (isIdentity) {
-        products.push('identity');
-      }
       if (itemId != null) {
         // for the link update mode, include access token and an empty products array
         const itemIdResponse = await retrieveItemById(itemId);
@@ -59,6 +56,12 @@ router.post(
 
       if (webhookUrl) {
         linkTokenParams.webhook = webhookUrl;
+      }
+
+      // identity is requested only where supported, so users whose bank doesn't support
+      // Identity can still link
+      if (isIdentity && itemId == null) {
+        linkTokenParams.required_if_supported_products = ['identity'];
       }
 
       // If user has entered a redirect uri in the .env file

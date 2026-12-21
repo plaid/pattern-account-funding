@@ -27,10 +27,8 @@ export const addNewUser = (
   email: string,
   shouldVerifyIdentity: boolean
 ) => api.post('/users', { username, fullname, email, shouldVerifyIdentity });
-export const updateIdentityCheckById = (
-  userId: number,
-  identityCheck: boolean
-) => api.put(`/users/${userId}/identity_check`, { identityCheck });
+export const matchIdentityByUser = (userId: number) =>
+  api.post(`/users/${userId}/identity_match`);
 export const updateUserInfo = (
   userId: number,
   fullname: string,
@@ -56,6 +54,8 @@ export const getItemsByUser = (userId: number) =>
 export const deleteItemById = (id: number) => api.delete(`/items/${id}`);
 export const setItemState = (itemId: number, status: string) =>
   api.put(`items/${itemId}`, { status });
+export const refreshAuthByItem = (itemId: number) =>
+  api.put(`/items/${itemId}/auth`);
 // This endpoint is only availble in the sandbox enviornment
 export const setItemToBadState = (itemId: number) =>
   api.post('/items/sandbox/item/reset_login', { itemId });
@@ -77,8 +77,6 @@ export const makeTransfer = (
 ) => api.post(`/items/makeTransfer`, { fundingSourceUrl, amount, itemId });
 
 // accounts
-export const getBalanceByItem = (itemId: number, accountId: string) =>
-  api.put(`/items/${itemId}/balance`, { accountId });
 export const evaluateTransferSignal = (
   itemId: number,
   accountId: string,

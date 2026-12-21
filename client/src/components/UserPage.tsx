@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import axios from 'axios';
 import { Link, RouteComponentProps } from 'react-router-dom';
 import type { Plaid } from 'plaid';
 import { toast } from 'react-toastify';
@@ -17,12 +16,9 @@ import {
   useUsers,
   useInstitutions,
 } from '../services/index.js';
-import {
-  updateIdentityCheckById,
-  getBalanceByItem,
-  getAppFundsByUser,
-} from '../services/api.tsx';
+import { matchIdentityByUser, getAppFundsByUser } from '../services/api.tsx';
 import Banner from './Banner.tsx';
+import { Callout } from './ui/Callout.tsx';
 import Item from './Item.tsx';
 import ErrorMessage from './ErrorMessage.tsx';
 import ConfirmIdentityForm from './ConfirmIdentityForm.tsx';
@@ -53,8 +49,13 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
   );
   const [nameMatch, setNameMatch] = useState(false);
   const [emailMatch, setEmailMatch] = useState(false);
+  const [nameScore, setNameScore] = useState<number | null>(null);
+  const [emailScore, setEmailScore] = useState<number | null>(null);
+  const [identityAvailable, setIdentityAvailable] = useState(true);
   const [identityHasBeenChecked, setIdentityHasBeenChecked] = useState(false);
   const [showRetryForm, setShowRetryForm] = useState(false);
+  // bumped on each identity form submit, so resubmitting the same name and email re-runs the check
+  const [identityRetryCount, setIdentityRetryCount] = useState(0);
   const [showTransfer, setShowTransfer] = useState(false);
   const { getAccountsByUser, accountsByUser } = useAccounts();
   const { usersById, getUserById } = useUsers();
@@ -67,26 +68,6 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     setAppFund(appFunds);
   }, []);
 
-  const getBalance = useCallback(async () => {
-    if (account != null && item != null) {
-      try {
-        const { data: newAccount } = await getBalanceByItem(
-          item.id,
-          account.plaid_account_id
-        );
-        setAccount(newAccount || {});
-      } catch (error) {
-        const response = axios.isAxiosError(error) ? error.response : undefined;
-        const errorMessage =
-          response?.data?.error_message ||
-          response?.data?.message ||
-          'Unable to retrieve account balance. Please try updating your login credentials.';
-        toast.error(errorMessage);
-        console.error('Error fetching balance:', error);
-      }
-    }
-  }, [account, item]);
-
   const userTransfer = async () => {
     if (account == null || item == null) {
       toast.error(
@@ -94,36 +75,15 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
       );
       return;
     }
-    await getBalance();
+    if (item.status !== 'good') {
+      toast.error(
+        'Your bank connection needs to be updated. Use Update Login before transferring funds.'
+      );
+      return;
+    }
     setShowTransfer(true);
   };
 
-  // functions to check username and email against data from identity/get
-  const checkFullName = useCallback(
-    // ownerNames is the ownernames array returned from identity/get
-    (ownerNames: string[], fullname: string | null) => {
-      // in case user enters "Last name, First name"
-      if (fullname != null) {
-        fullname = fullname.replace(',', ' ');
-        const fullnameArray = fullname.split(' ');
-
-        // if both the first name and last name of the username in this app are included somewhere in the
-        // financial institution's onwerNames array, return true (anything entered by the user (except a comma)
-        // must be included in the FI's ownerNames array).
-        return fullnameArray.every(name => {
-          return ownerNames.some(identName => {
-            return identName.toUpperCase().indexOf(name.toUpperCase()) > -1;
-          });
-        });
-      }
-      return false;
-    },
-    []
-  );
-
-  const checkUserEmail = useCallback((emails: string[], user_email: string) => {
-    return emails.includes(user_email);
-  }, []);
   // update data store with user
   useEffect(() => {
     getUserById(userId, false);
@@ -194,23 +154,54 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     getAppFund(userId);
   }, [userId, getAppFund]);
 
+  // primitive values so the check below re-runs only when the account or the user's
+  // name or email changes
+  const accountId = account?.id;
+  const {
+    should_verify_identity: shouldVerifyIdentity,
+    fullname,
+    email,
+  } = user;
+  const isUserLoaded = user.id === userId;
+  // /identity/match fails while the Item needs update mode, so wait until it's fixed
+  const isItemGood = item?.status === 'good';
+
   useEffect(() => {
-    // checks identity of user against identity/get data stored in accounts database
+    // asks the server to check the user's name and email against the bank's records with /identity/match
     if (
-      account != null &&
-      user.should_verify_identity &&
-      account.owner_names != null &&
-      account.emails != null
+      accountId == null ||
+      !isUserLoaded ||
+      !shouldVerifyIdentity ||
+      !isItemGood
     ) {
-      const fullnameCheck = checkFullName(account.owner_names, user.fullname);
-      const emailCheck = checkUserEmail(account!.emails, user.email!);
-      setNameMatch(fullnameCheck);
-      setEmailMatch(emailCheck);
-      setIdentityHasBeenChecked(true);
-      updateIdentityCheckById(userId, fullnameCheck && emailCheck);
-      setIsIdentityChecked(fullnameCheck && emailCheck);
+      return;
     }
-  }, [account, checkUserEmail, checkFullName, userId, user]);
+    const checkIdentity = async () => {
+      try {
+        const { data } = await matchIdentityByUser(userId);
+        setIdentityAvailable(data.identity_available);
+        setNameMatch(data.name_match);
+        setEmailMatch(data.email_match);
+        setNameScore(data.name_score);
+        setEmailScore(data.email_score);
+        setIdentityHasBeenChecked(true);
+        setIsIdentityChecked(data.identity_check);
+      } catch (error) {
+        toast.error('Unable to verify account ownership.');
+        console.error('Error matching identity:', error);
+      }
+    };
+    checkIdentity();
+  }, [
+    accountId,
+    isUserLoaded,
+    shouldVerifyIdentity,
+    isItemGood,
+    fullname,
+    email,
+    identityRetryCount,
+    userId,
+  ]);
 
   const accountName = account != null ? `${account.name}` : '';
 
@@ -283,7 +274,17 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
       <ErrorMessage />
       {numOfItems > 0 &&
         identityHasBeenChecked &&
-        user.should_verify_identity && (
+        user.should_verify_identity &&
+        !identityAvailable && (
+          <Callout warning>
+            This bank did not provide identity data, so account ownership could
+            not be verified. Transfer capabilities blocked.
+          </Callout>
+        )}
+      {numOfItems > 0 &&
+        identityHasBeenChecked &&
+        user.should_verify_identity &&
+        identityAvailable && (
           <>
             <IdentityVerificationResults
               userFullname={user.fullname}
@@ -292,12 +293,18 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
               bankEmails={account?.emails || []}
               nameMatch={nameMatch}
               emailMatch={emailMatch}
+              nameScore={nameScore}
+              emailScore={emailScore}
               overallPass={isIdentityChecked}
               onRetry={() => setShowRetryForm(true)}
               showRetryForm={showRetryForm}
             />
             {!isIdentityChecked && showRetryForm && (
-              <ConfirmIdentityForm userId={userId} setUser={setUser} />
+              <ConfirmIdentityForm
+                userId={userId}
+                setUser={setUser}
+                onSubmit={() => setIdentityRetryCount(count => count + 1)}
+              />
             )}
           </>
         )}

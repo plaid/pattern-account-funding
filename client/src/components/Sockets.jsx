@@ -61,6 +61,20 @@ const Sockets = () => {
       getItemById(itemId, true);
     });
 
+    socket.current.on('USER_PERMISSION_REVOKED', ({ itemId } = {}) => {
+      const msg = `New Webhook Event: Item ${itemId}: User revoked access to this Item. To keep using it, user should re-authorize via update mode.`;
+      console.log(msg);
+      showWebhookToast(msg);
+      getItemById(itemId, true);
+    });
+
+    socket.current.on('USER_ACCOUNT_REVOKED', ({ itemId } = {}) => {
+      const msg = `New Webhook Event: Item ${itemId}: User revoked access to an account on this Item. To keep using it, user should re-authorize via update mode.`;
+      console.log(msg);
+      showWebhookToast(msg);
+      getItemById(itemId, true);
+    });
+
     return () => {
       socket.current.removeAllListeners();
       socket.current.close();

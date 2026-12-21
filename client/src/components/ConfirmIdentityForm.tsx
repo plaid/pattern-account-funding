@@ -10,6 +10,7 @@ const PLAID_ENV = import.meta.env.VITE_PLAID_ENV;
 interface Props {
   userId: number;
   setUser: (user: UserType) => void;
+  onSubmit: () => void;
 }
 const ConfirmIdentityForm: React.FC<Props> = (props: Props) => {
   const [fullname, setFullname] = useState('');
@@ -20,6 +21,7 @@ const ConfirmIdentityForm: React.FC<Props> = (props: Props) => {
     e.preventDefault();
     const { data: users } = await updateUserInfo(props.userId, fullname, email);
     props.setUser(users[0]);
+    props.onSubmit();
     setFullname('');
     setEmail('');
   };

@@ -6,6 +6,7 @@
 const {
   updateItemStatus,
   retrieveItemByPlaidItemId,
+  retrieveAccountsByItemId,
 } = require('../db/queries');
 
 /**
@@ -39,6 +40,7 @@ const itemsHandler = async (requestBody, io) => {
   const {
     webhook_code: webhookCode,
     item_id: plaidItemId,
+    account_id: plaidAccountId,
     error,
   } = requestBody;
 
@@ -89,6 +91,33 @@ const itemsHandler = async (requestBody, io) => {
         `user needs to re-enter login credentials`,
         item.id,
         error
+      );
+      break;
+    }
+    case 'USER_PERMISSION_REVOKED':
+    case 'USER_ACCOUNT_REVOKED': {
+      const item = await retrieveItemByPlaidItemId(plaidItemId);
+      if (item == null) {
+        logMissingItem();
+        break;
+      }
+      if (webhookCode === 'USER_ACCOUNT_REVOKED') {
+        // the app only stores one account per Item, so other accounts on the Item don't matter
+        const [account] = await retrieveAccountsByItemId(item.id);
+        if (account?.plaid_account_id !== plaidAccountId) {
+          console.log(
+            `WEBHOOK: ITEMS: ${webhookCode}: Plaid item id ${plaidItemId}: account ${plaidAccountId} is not the stored account, ignoring`
+          );
+          break;
+        }
+      }
+      // Marking the Item bad blocks transfers and offers update mode. Using the old
+      // account and routing numbers before update mode completes can cause ACH returns.
+      await updateItemStatus(item.id, 'bad');
+      serverLogAndEmitSocket(
+        `user revoked access and needs to re-authorize via update mode`,
+        item.id,
+        error?.error_code
       );
       break;
     }

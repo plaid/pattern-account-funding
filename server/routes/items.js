@@ -13,6 +13,8 @@ const {
   updateItemStatus,
   createAccount,
   updateBalances,
+  updateAuthNumbers,
+  updateProcessorToken,
   createTransfer,
 } = require('../db/queries');
 const { asyncWrapper } = require('../middleware');
@@ -89,6 +91,21 @@ const createDwollaCustomerFundingSource = async (
   return response.headers.location;
 };
 
+// remove a customer funding source from Dwolla, so a new one can be created for the same bank account
+const removeDwollaFundingSource = async fundingSourceUrl => {
+  await axios.post(
+    fundingSourceUrl,
+    { removed: true },
+    {
+      headers: {
+        'content-type': 'application/json',
+        Authorization: `Bearer ${DWOLLA_ACCESS_TOKEN}`,
+        Accept: 'application/vnd.dwolla.v1.hal+json',
+      },
+    }
+  );
+};
+
 router.post(
   '/',
   asyncWrapper(async (req, res) => {
@@ -151,8 +168,8 @@ router.post(
       wire_routing: null,
     };
 
-    // balances will be null if not auth or identity, only until the first transfer is made
-    // and accounts/balance/get is called
+    // balances will be null if not auth or identity, only until the first transfer is
+    // evaluated with /signal/evaluate
     let balances = {
       available: null,
       current: null,
@@ -160,19 +177,27 @@ router.post(
       unofficial_currency_code: null,
     };
     if (isIdentity) {
-      const identityResponse = await plaid.identityGet(authAndIdRequest);
-      emails = identityResponse.accounts[0].owners[0].emails.map(
-        email => email.data
-      );
+      try {
+        const identityResponse = await plaid.identityGet(authAndIdRequest);
+        emails = identityResponse.accounts[0].owners[0].emails.map(
+          email => email.data
+        );
 
-      ownerNames = identityResponse.accounts[0].owners[0].names;
-      const fullName = ownerNames[0].split(' ');
-      [firstName] = fullName;
-      lastName = fullName[fullName.length - 1];
+        ownerNames = identityResponse.accounts[0].owners[0].names;
+        const fullName = ownerNames[0].split(' ');
+        [firstName] = fullName;
+        lastName = fullName[fullName.length - 1];
 
-      if (isProcessor) {
-        // in this case, authGet will not be called, so we'll need the balance from the identity call.
-        balances = identityResponse.accounts[0].balances;
+        if (isProcessor) {
+          // in this case, authGet will not be called, so we'll need the balance from the identity call.
+          balances = identityResponse.accounts[0].balances;
+        }
+      } catch (err) {
+        // identity is in required_if_supported_products, so Items from banks that don't
+        // support Identity won't have it; leave identity info null for those.
+        if (err.body?.error_code !== 'PRODUCTS_NOT_SUPPORTED') {
+          throw err;
+        }
       }
     }
     // processorToken is only set if VITE_IS_PROCESSOR is true in .env file
@@ -322,36 +347,58 @@ router.put(
 );
 
 /**
- * Updates balances on account
+ * Re-fetches the account and routing numbers (or, in processor mode, a new processor token
+ * and Dwolla funding source) after the Item goes through update mode. Some banks, such as
+ * Chase, issue new tokenized account numbers when consent is renewed after it was revoked
+ * or expired, and the old numbers stop working.
+ * https://plaid.com/docs/auth/#tan-expiration
  *
  * @param {number} itemId the ID of the item.
- * @param {string} accountId the account id.
- * @returns {Object[]} an array containing a single account.
+ * @returns {Object[]} an array containing the updated account.
  */
 router.put(
-  '/:itemId/balance',
+  '/:itemId/auth',
   asyncWrapper(async (req, res) => {
     const { itemId } = req.params;
-    const { accountId } = req.body;
     const { plaid_access_token: accessToken } = await retrieveItemById(itemId);
+    const [account] = await retrieveAccountsByItemId(itemId);
+    let updatedAccount;
 
-    const balanceRequest = {
-      access_token: accessToken,
-      options: {
-        account_ids: [accountId],
-      },
-    };
+    // processor_token is only stored for accounts linked with VITE_IS_PROCESSOR set to true
+    if (account.processor_token == null) {
+      const authResponse = await plaid.authGet({
+        access_token: accessToken,
+        options: {
+          account_ids: [account.plaid_account_id],
+        },
+      });
+      const [numbers] = authResponse.numbers.ach;
+      updatedAccount = await updateAuthNumbers(
+        account.plaid_account_id,
+        numbers
+      );
+    } else {
+      const processorTokenResponse = await plaid.processorTokenCreate({
+        access_token: accessToken,
+        account_id: account.plaid_account_id,
+        processor: 'dwolla',
+      });
+      const processorToken = processorTokenResponse.processor_token;
 
-    const balanceResponse = await plaid.accountsBalanceGet(balanceRequest);
-    const account = balanceResponse.accounts[0];
+      await removeDwollaFundingSource(account.funding_source_url);
+      const fundingSourceUrl = await createDwollaCustomerFundingSource(
+        account,
+        account.cust_url,
+        processorToken
+      );
+      updatedAccount = await updateProcessorToken(
+        account.plaid_account_id,
+        processorToken,
+        fundingSourceUrl
+      );
+    }
 
-    const updatedAccount = await updateBalances(
-      accountId,
-      account.balances.current,
-      account.balances.available
-    );
-
-    res.json(updatedAccount[0]);
+    res.json(sanitizeAccounts(updatedAccount));
   })
 );
 
@@ -408,10 +455,39 @@ router.post(
 
     const signalResponse = await plaid.signalEvaluate(signalRequest);
 
+    // a login problem comes back as a warning, so handle it like an ITEM_LOGIN_REQUIRED webhook
+    if (
+      signalResponse.warnings?.some(
+        warning => warning.warning_code === 'ITEM_LOGIN_REQUIRED'
+      )
+    ) {
+      await updateItemStatus(itemId, 'bad');
+      throw Boom.boomify(
+        new Error(
+          'Your bank connection needs to be updated. Use Update Login before transferring funds.'
+        ),
+        { statusCode: 409 }
+      );
+    }
+
     const { ruleset } = signalResponse;
     const outcome = ruleset?.result;
     const isAccepted = outcome?.toUpperCase() === 'ACCEPT';
     const coreAttributes = signalResponse.core_attributes || {};
+
+    // /signal/evaluate already returns real-time balances, so store those instead of
+    // making a separate /accounts/balance/get call
+    let account = null;
+    if (
+      coreAttributes.available_balance != null ||
+      coreAttributes.current_balance != null
+    ) {
+      [account] = await updateBalances(
+        accountId,
+        coreAttributes.current_balance,
+        coreAttributes.available_balance
+      );
+    }
 
     // Return the complete signal evaluation result
     res.json({
@@ -423,6 +499,7 @@ router.post(
       ruleset,
       scores: signalResponse.scores,
       warnings: signalResponse.warnings,
+      account: account && sanitizeAccounts(account)[0],
     });
   })
 );

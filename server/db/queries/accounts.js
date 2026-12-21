@@ -157,6 +157,41 @@ const updateBalances = async (accountId, currentBalance, availableBalance) => {
 };
 
 /**
+ * Updates the account and routing numbers for an account.
+ *
+ * @param {string} accountId the accountId.
+ * @param {Object} numbers the ACH numbers returned by /auth/get.
+ */
+const updateAuthNumbers = async (accountId, numbers) => {
+  const query = {
+    text: 'UPDATE accounts SET ach_account = $1, ach_routing = $2, ach_wire_routing = $3 WHERE plaid_account_id = $4 RETURNING *',
+    values: [numbers.account, numbers.routing, numbers.wire_routing, accountId],
+  };
+  const { rows: accounts } = await db.query(query);
+  return accounts;
+};
+
+/**
+ * Updates the processor token and Dwolla funding source for an account.
+ *
+ * @param {string} accountId the accountId.
+ * @param {string} processorToken the new processor token.
+ * @param {string} fundingSourceUrl the new Dwolla funding source url.
+ */
+const updateProcessorToken = async (
+  accountId,
+  processorToken,
+  fundingSourceUrl
+) => {
+  const query = {
+    text: 'UPDATE accounts SET processor_token = $1, funding_source_url = $2 WHERE plaid_account_id = $3 RETURNING *',
+    values: [processorToken, fundingSourceUrl, accountId],
+  };
+  const { rows: accounts } = await db.query(query);
+  return accounts;
+};
+
+/**
  * Updates the number of transfers for an account.
  *
  * @param {string} accountId the accountId.
@@ -193,5 +228,7 @@ module.exports = {
   retrieveAccountsByItemId,
   retrieveAccountsByUserId,
   updateBalances,
+  updateAuthNumbers,
+  updateProcessorToken,
   updateTransfers,
 };
