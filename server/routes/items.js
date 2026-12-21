@@ -462,7 +462,6 @@ router.post(
       )
     ) {
       await updateItemStatus(itemId, 'bad');
-      req.io.emit('ERROR', { itemId, errorCode: 'ITEM_LOGIN_REQUIRED' });
       throw Boom.boomify(
         new Error(
           'Your bank connection needs to be updated. Use Update Login before transferring funds.'

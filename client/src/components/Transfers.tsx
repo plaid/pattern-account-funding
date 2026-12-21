@@ -11,6 +11,7 @@ import {
   makeTransfer,
   evaluateTransferSignal,
 } from '../services/api.tsx';
+import useItems from '../services/items.tsx';
 
 const IS_PROCESSOR = import.meta.env.VITE_IS_PROCESSOR;
 
@@ -36,6 +37,7 @@ const Transfers: React.FC<Props> = (props: Props) => {
   const [signalEvaluation, setSignalEvaluation] = useState<any>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const account = props.account;
+  const { getItemById } = useItems();
 
   const sendRequestToProcessor = async (
     amount: number,
@@ -143,6 +145,11 @@ const Transfers: React.FC<Props> = (props: Props) => {
     } catch (error) {
       console.error('Signal evaluation or transfer failed:', error);
       setIsEvaluating(false);
+
+      // the server marks the Item bad when it needs update mode, so show the new status
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        getItemById(account.item_id, true);
+      }
 
       // Extract error message from server response
       // Boom errors are structured as: { statusCode, error, message }
