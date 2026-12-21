@@ -210,6 +210,8 @@ This sample app uses Dwolla sandbox to demonstrate the transferring of funds wit
 
 ### Verifying and transferring funds
 
+Before allowing transfers, the app checks that the user owns the linked account by sending their name and email to `/identity/match` and requiring a score of at least 70 for each.
+
 This sample app uses Signal Rulesets to evaluate transfer risk before allowing funds to be transferred. These Rulesets can be powered by either Balance or Signal Transaction Scores. To learn more, see the [Ruleset docs](https://plaid.com/docs/signal/signal-rules/).
 
 The app calls the `/signal/evaluate` endpoint with a configured ruleset to assess the risk of each transfer. Only transfers that receive an "accept" outcome from the ruleset evaluation are allowed to proceed.
