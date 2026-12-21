@@ -6,6 +6,7 @@
 const {
   updateItemStatus,
   retrieveItemByPlaidItemId,
+  retrieveAccountsByItemId,
 } = require('../db/queries');
 
 /**
@@ -39,6 +40,7 @@ const itemsHandler = async (requestBody, io) => {
   const {
     webhook_code: webhookCode,
     item_id: plaidItemId,
+    account_id: plaidAccountId,
     error,
   } = requestBody;
 
@@ -98,6 +100,16 @@ const itemsHandler = async (requestBody, io) => {
       if (item == null) {
         logMissingItem();
         break;
+      }
+      if (webhookCode === 'USER_ACCOUNT_REVOKED') {
+        // the app only stores one account per Item, so other accounts on the Item don't matter
+        const [account] = await retrieveAccountsByItemId(item.id);
+        if (account?.plaid_account_id !== plaidAccountId) {
+          console.log(
+            `WEBHOOK: ITEMS: ${webhookCode}: Plaid item id ${plaidItemId}: account ${plaidAccountId} is not the stored account, ignoring`
+          );
+          break;
+        }
       }
       // Marking the Item bad blocks transfers and offers update mode. Using the old
       // account and routing numbers before update mode completes can cause ACH returns.
