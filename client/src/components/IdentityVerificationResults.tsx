@@ -9,10 +9,15 @@ interface Props {
   bankEmails: string[];
   nameMatch: boolean;
   emailMatch: boolean;
+  nameScore: number | null;
+  emailScore: number | null;
   overallPass: boolean;
   onRetry: () => void;
   showRetryForm: boolean;
 }
+
+const scoreLabel = (score: number | null) =>
+  score != null ? ` (score: ${score})` : '';
 
 const IdentityVerificationResults: React.FC<Props> = ({
   userFullname,
@@ -21,6 +26,8 @@ const IdentityVerificationResults: React.FC<Props> = ({
   bankEmails,
   nameMatch,
   emailMatch,
+  nameScore,
+  emailScore,
   overallPass,
   onRetry,
   showRetryForm,
@@ -69,6 +76,7 @@ const IdentityVerificationResults: React.FC<Props> = ({
                   }
                 >
                   {nameMatch ? 'Match' : 'No Match'}
+                  {scoreLabel(nameScore)}
                 </span>
               </td>
             </tr>
@@ -87,6 +95,7 @@ const IdentityVerificationResults: React.FC<Props> = ({
                   }
                 >
                   {emailMatch ? 'Match' : 'No Match'}
+                  {scoreLabel(emailScore)}
                 </span>
               </td>
             </tr>

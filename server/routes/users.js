@@ -11,6 +11,7 @@ const {
   createUser,
   deleteUsers,
   retrieveItemsByUser,
+  retrieveItemById,
   updateIdentityCheck,
   retrieveUserById,
   updateUserInfo,
@@ -110,21 +111,59 @@ router.get(
   })
 );
 
+// Plaid's recommended minimum match score for each field.
+// https://plaid.com/docs/identity/interpreting-identity-match/
+const MATCH_SCORE_THRESHOLD = 70;
+
 /**
- * Updates user identity check.
+ * Checks that the user owns their linked account by sending the user's name and email
+ * to /identity/match, then saves the result as the user's identity check.
  *
  * @param {string} userId the ID of the user.
- * @param {boolean} identityCheck true or false identity checked.
- * @returns {Object[]} an array of accounts.
+ * @returns {Object} the match scores and whether the identity check passed.
  */
-router.put(
-  '/:userId/identity_check',
+router.post(
+  '/:userId/identity_match',
   asyncWrapper(async (req, res) => {
     const { userId } = req.params;
-    const { identityCheck } = req.body;
+    const user = await retrieveUserById(userId);
+    const [account] = await retrieveAccountsByUserId(userId);
+    if (account == null) {
+      throw Boom.boomify(new Error('User has no linked account'), {
+        statusCode: 400,
+      });
+    }
+    const { plaid_access_token: accessToken } = await retrieveItemById(
+      account.item_id
+    );
+
+    const matchResponse = await plaid.identityMatch({
+      access_token: accessToken,
+      user: {
+        legal_name: user.fullname,
+        email_address: user.email,
+      },
+      options: {
+        account_ids: [account.plaid_account_id],
+      },
+    });
+    const { legal_name: legalName, email_address: emailAddress } =
+      matchResponse.accounts[0];
+    const nameScore = legalName?.score ?? null;
+    const emailScore = emailAddress?.score ?? null;
+    const nameMatch = nameScore != null && nameScore >= MATCH_SCORE_THRESHOLD;
+    const emailMatch =
+      emailScore != null && emailScore >= MATCH_SCORE_THRESHOLD;
+    const identityCheck = nameMatch && emailMatch;
+
     await updateIdentityCheck(userId, identityCheck);
-    const accounts = await retrieveAccountsByUserId(userId);
-    res.json(sanitizeAccounts(accounts));
+    res.json({
+      identity_check: identityCheck,
+      name_match: nameMatch,
+      email_match: emailMatch,
+      name_score: nameScore,
+      email_score: emailScore,
+    });
   })
 );
 

@@ -18,7 +18,7 @@ import {
   useInstitutions,
 } from '../services/index.js';
 import {
-  updateIdentityCheckById,
+  matchIdentityByUser,
   getBalanceByItem,
   getAppFundsByUser,
 } from '../services/api.tsx';
@@ -53,6 +53,8 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
   );
   const [nameMatch, setNameMatch] = useState(false);
   const [emailMatch, setEmailMatch] = useState(false);
+  const [nameScore, setNameScore] = useState<number | null>(null);
+  const [emailScore, setEmailScore] = useState<number | null>(null);
   const [identityHasBeenChecked, setIdentityHasBeenChecked] = useState(false);
   const [showRetryForm, setShowRetryForm] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -98,32 +100,6 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     setShowTransfer(true);
   };
 
-  // functions to check username and email against data from identity/get
-  const checkFullName = useCallback(
-    // ownerNames is the ownernames array returned from identity/get
-    (ownerNames: string[], fullname: string | null) => {
-      // in case user enters "Last name, First name"
-      if (fullname != null) {
-        fullname = fullname.replace(',', ' ');
-        const fullnameArray = fullname.split(' ');
-
-        // if both the first name and last name of the username in this app are included somewhere in the
-        // financial institution's onwerNames array, return true (anything entered by the user (except a comma)
-        // must be included in the FI's ownerNames array).
-        return fullnameArray.every(name => {
-          return ownerNames.some(identName => {
-            return identName.toUpperCase().indexOf(name.toUpperCase()) > -1;
-          });
-        });
-      }
-      return false;
-    },
-    []
-  );
-
-  const checkUserEmail = useCallback((emails: string[], user_email: string) => {
-    return emails.includes(user_email);
-  }, []);
   // update data store with user
   useEffect(() => {
     getUserById(userId, false);
@@ -194,23 +170,37 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     getAppFund(userId);
   }, [userId, getAppFund]);
 
+  // primitive values so the check below re-runs only when the account or the user's
+  // name or email changes, since each /identity/match call is billed
+  const accountId = account?.id;
+  const {
+    should_verify_identity: shouldVerifyIdentity,
+    fullname,
+    email,
+  } = user;
+  const isUserLoaded = user.id === userId;
+
   useEffect(() => {
-    // checks identity of user against identity/get data stored in accounts database
-    if (
-      account != null &&
-      user.should_verify_identity &&
-      account.owner_names != null &&
-      account.emails != null
-    ) {
-      const fullnameCheck = checkFullName(account.owner_names, user.fullname);
-      const emailCheck = checkUserEmail(account!.emails, user.email!);
-      setNameMatch(fullnameCheck);
-      setEmailMatch(emailCheck);
-      setIdentityHasBeenChecked(true);
-      updateIdentityCheckById(userId, fullnameCheck && emailCheck);
-      setIsIdentityChecked(fullnameCheck && emailCheck);
+    // asks the server to check the user's name and email against the bank's records with /identity/match
+    if (accountId == null || !isUserLoaded || !shouldVerifyIdentity) {
+      return;
     }
-  }, [account, checkUserEmail, checkFullName, userId, user]);
+    const checkIdentity = async () => {
+      try {
+        const { data } = await matchIdentityByUser(userId);
+        setNameMatch(data.name_match);
+        setEmailMatch(data.email_match);
+        setNameScore(data.name_score);
+        setEmailScore(data.email_score);
+        setIdentityHasBeenChecked(true);
+        setIsIdentityChecked(data.identity_check);
+      } catch (error) {
+        toast.error('Unable to verify account ownership.');
+        console.error('Error matching identity:', error);
+      }
+    };
+    checkIdentity();
+  }, [accountId, isUserLoaded, shouldVerifyIdentity, fullname, email, userId]);
 
   const accountName = account != null ? `${account.name}` : '';
 
@@ -292,6 +282,8 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
               bankEmails={account?.emails || []}
               nameMatch={nameMatch}
               emailMatch={emailMatch}
+              nameScore={nameScore}
+              emailScore={emailScore}
               overallPass={isIdentityChecked}
               onRetry={() => setShowRetryForm(true)}
               showRetryForm={showRetryForm}

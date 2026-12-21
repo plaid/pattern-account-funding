@@ -27,10 +27,8 @@ export const addNewUser = (
   email: string,
   shouldVerifyIdentity: boolean
 ) => api.post('/users', { username, fullname, email, shouldVerifyIdentity });
-export const updateIdentityCheckById = (
-  userId: number,
-  identityCheck: boolean
-) => api.put(`/users/${userId}/identity_check`, { identityCheck });
+export const matchIdentityByUser = (userId: number) =>
+  api.post(`/users/${userId}/identity_match`);
 export const updateUserInfo = (
   userId: number,
   fullname: string,

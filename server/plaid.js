@@ -92,6 +92,7 @@ const clientMethodLoggingFns = {
   sandboxItemResetLogin: ['sandbox', 'resetItemLogin', defaultLogger],
   authGet: ['auth', 'get', defaultLogger],
   identityGet: ['identity', 'get', defaultLogger],
+  identityMatch: ['identity', 'match', defaultLogger],
   accountsBalanceGet: ['accounts', 'getBalance', defaultLogger],
   processorTokenCreate: ['processor', 'createToken', defaultLogger],
   signalEvaluate: ['signal', 'evaluate', defaultLogger],
