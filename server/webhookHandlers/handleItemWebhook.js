@@ -92,6 +92,23 @@ const itemsHandler = async (requestBody, io) => {
       );
       break;
     }
+    case 'USER_PERMISSION_REVOKED':
+    case 'USER_ACCOUNT_REVOKED': {
+      const item = await retrieveItemByPlaidItemId(plaidItemId);
+      if (item == null) {
+        logMissingItem();
+        break;
+      }
+      // Marking the Item bad blocks transfers and offers update mode. Using the old
+      // account and routing numbers before update mode completes can cause ACH returns.
+      await updateItemStatus(item.id, 'bad');
+      serverLogAndEmitSocket(
+        `user revoked access and needs to re-authorize via update mode`,
+        item.id,
+        error?.error_code
+      );
+      break;
+    }
     default:
       serverLogAndEmitSocket(
         'unhandled webhook type received.',

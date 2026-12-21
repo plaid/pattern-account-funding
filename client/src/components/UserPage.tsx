@@ -96,6 +96,12 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
       );
       return;
     }
+    if (item.status !== 'good') {
+      toast.error(
+        'Your bank connection needs to be updated. Use Update Login before transferring funds.'
+      );
+      return;
+    }
     await getBalance();
     setShowTransfer(true);
   };
@@ -179,10 +185,17 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     email,
   } = user;
   const isUserLoaded = user.id === userId;
+  // /identity/match fails while the Item needs update mode, so wait until it's fixed
+  const isItemGood = item?.status === 'good';
 
   useEffect(() => {
     // asks the server to check the user's name and email against the bank's records with /identity/match
-    if (accountId == null || !isUserLoaded || !shouldVerifyIdentity) {
+    if (
+      accountId == null ||
+      !isUserLoaded ||
+      !shouldVerifyIdentity ||
+      !isItemGood
+    ) {
       return;
     }
     const checkIdentity = async () => {
@@ -200,7 +213,15 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
       }
     };
     checkIdentity();
-  }, [accountId, isUserLoaded, shouldVerifyIdentity, fullname, email, userId]);
+  }, [
+    accountId,
+    isUserLoaded,
+    shouldVerifyIdentity,
+    isItemGood,
+    fullname,
+    email,
+    userId,
+  ]);
 
   const accountName = account != null ? `${account.name}` : '';
 

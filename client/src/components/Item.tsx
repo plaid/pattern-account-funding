@@ -162,7 +162,7 @@ const Item: React.FC<Props> = (props: Props) => {
                       Test Item Login Required
                     </Button>
                   )}
-                  {isSandbox && !isGoodState && (
+                  {!isGoodState && (
                     <UpdateLink
                       setBadStateShown={isSandbox && isGoodState}
                       handleDelete={handleDeleteItem}
@@ -205,7 +205,7 @@ const Item: React.FC<Props> = (props: Props) => {
         )}
       </div>
       <div className="item__callouts">
-        {isSandbox && !isGoodState && (
+        {!isGoodState && (
           <Callout warning>
             Please update your login credentials at your bank
           </Callout>

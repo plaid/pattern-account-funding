@@ -12,8 +12,17 @@ import {
 import { useHistory } from 'react-router-dom';
 
 import { logEvent, logSuccess, logExit } from '../util/index.tsx'; // functions to log and save errors and metadata from Link events.
-import { exchangeToken, setItemState } from '../services/api.tsx';
-import { useItems, useLink, useErrors } from '../services/index.js';
+import {
+  exchangeToken,
+  setItemState,
+  refreshAuthByItem,
+} from '../services/api.tsx';
+import {
+  useItems,
+  useLink,
+  useErrors,
+  useAccounts,
+} from '../services/index.js';
 
 interface Props {
   isOauth?: boolean;
@@ -31,6 +40,7 @@ interface Props {
 const LinkButton: React.FC<Props> = (props: Props) => {
   const history = useHistory();
   const { getItemsByUser, getItemById } = useItems();
+  const { getAccountsByUser } = useAccounts();
   const { generateLinkToken } = useLink();
   const { setError, resetError } = useErrors();
 
@@ -42,9 +52,19 @@ const LinkButton: React.FC<Props> = (props: Props) => {
     // log and save metatdata
     logSuccess(metadata, props.userId);
     if (props.itemId != null) {
-      // update mode: no need to exchange public token
+      // update mode: no need to exchange public token.
+      // Fetch the account and routing numbers (or processor token) again before marking the
+      // Item good, since some banks issue new ones after update mode and the old ones stop working.
+      try {
+        await refreshAuthByItem(props.itemId);
+      } catch (e) {
+        console.error('Error refreshing account numbers:', e);
+        setError('API_ERROR', 'Unable to refresh account and routing numbers');
+        return;
+      }
       await setItemState(props.itemId, 'good');
       getItemById(props.itemId, true);
+      getAccountsByUser(props.userId);
       resetError();
       history.push(`/user/${props.userId}`);
       // regular link mode: exchange public token for access token

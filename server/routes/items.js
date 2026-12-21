@@ -13,6 +13,8 @@ const {
   updateItemStatus,
   createAccount,
   updateBalances,
+  updateAuthNumbers,
+  updateProcessorToken,
   createTransfer,
 } = require('../db/queries');
 const { asyncWrapper } = require('../middleware');
@@ -87,6 +89,21 @@ const createDwollaCustomerFundingSource = async (
     }
   );
   return response.headers.location;
+};
+
+// remove a customer funding source from Dwolla, so a new one can be created for the same bank account
+const removeDwollaFundingSource = async fundingSourceUrl => {
+  await axios.post(
+    fundingSourceUrl,
+    { removed: true },
+    {
+      headers: {
+        'content-type': 'application/json',
+        Authorization: `Bearer ${DWOLLA_ACCESS_TOKEN}`,
+        Accept: 'application/vnd.dwolla.v1.hal+json',
+      },
+    }
+  );
 };
 
 router.post(
@@ -352,6 +369,62 @@ router.put(
     );
 
     res.json(updatedAccount[0]);
+  })
+);
+
+/**
+ * Re-fetches the account and routing numbers (or, in processor mode, a new processor token
+ * and Dwolla funding source) after the Item goes through update mode. Some banks, such as
+ * Chase, issue new tokenized account numbers when consent is renewed after it was revoked
+ * or expired, and the old numbers stop working.
+ * https://plaid.com/docs/auth/#tan-expiration
+ *
+ * @param {number} itemId the ID of the item.
+ * @returns {Object[]} an array containing the updated account.
+ */
+router.put(
+  '/:itemId/auth',
+  asyncWrapper(async (req, res) => {
+    const { itemId } = req.params;
+    const { plaid_access_token: accessToken } = await retrieveItemById(itemId);
+    const [account] = await retrieveAccountsByItemId(itemId);
+    let updatedAccount;
+
+    // processor_token is only stored for accounts linked with VITE_IS_PROCESSOR set to true
+    if (account.processor_token == null) {
+      const authResponse = await plaid.authGet({
+        access_token: accessToken,
+        options: {
+          account_ids: [account.plaid_account_id],
+        },
+      });
+      const [numbers] = authResponse.numbers.ach;
+      updatedAccount = await updateAuthNumbers(
+        account.plaid_account_id,
+        numbers
+      );
+    } else {
+      const processorTokenResponse = await plaid.processorTokenCreate({
+        access_token: accessToken,
+        account_id: account.plaid_account_id,
+        processor: 'dwolla',
+      });
+      const processorToken = processorTokenResponse.processor_token;
+
+      await removeDwollaFundingSource(account.funding_source_url);
+      const fundingSourceUrl = await createDwollaCustomerFundingSource(
+        account,
+        account.cust_url,
+        processorToken
+      );
+      updatedAccount = await updateProcessorToken(
+        account.plaid_account_id,
+        processorToken,
+        fundingSourceUrl
+      );
+    }
+
+    res.json(sanitizeAccounts(updatedAccount));
   })
 );
 

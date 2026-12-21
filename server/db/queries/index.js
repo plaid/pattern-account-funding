@@ -8,6 +8,8 @@ const {
   retrieveAccountsByItemId,
   retrieveAccountsByUserId,
   updateBalances,
+  updateAuthNumbers,
+  updateProcessorToken,
   updateTransfers,
 } = require('./accounts');
 const {
@@ -47,6 +49,8 @@ module.exports = {
   retrieveAccountsByItemId,
   retrieveAccountsByUserId,
   updateBalances,
+  updateAuthNumbers,
+  updateProcessorToken,
   updateTransfers,
   // items
   createItem,
