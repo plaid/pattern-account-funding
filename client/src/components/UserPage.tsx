@@ -54,6 +54,8 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
   const [identityAvailable, setIdentityAvailable] = useState(true);
   const [identityHasBeenChecked, setIdentityHasBeenChecked] = useState(false);
   const [showRetryForm, setShowRetryForm] = useState(false);
+  // bumped on each identity form submit, so resubmitting the same name and email re-runs the check
+  const [identityRetryCount, setIdentityRetryCount] = useState(0);
   const [showTransfer, setShowTransfer] = useState(false);
   const { getAccountsByUser, accountsByUser } = useAccounts();
   const { usersById, getUserById } = useUsers();
@@ -197,6 +199,7 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     isItemGood,
     fullname,
     email,
+    identityRetryCount,
     userId,
   ]);
 
@@ -297,7 +300,11 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
               showRetryForm={showRetryForm}
             />
             {!isIdentityChecked && showRetryForm && (
-              <ConfirmIdentityForm userId={userId} setUser={setUser} />
+              <ConfirmIdentityForm
+                userId={userId}
+                setUser={setUser}
+                onSubmit={() => setIdentityRetryCount(count => count + 1)}
+              />
             )}
           </>
         )}
