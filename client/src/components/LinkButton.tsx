@@ -10,6 +10,7 @@ import {
   PlaidLinkStableEvent,
 } from 'react-plaid-link';
 import { useHistory } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 import { logEvent, logSuccess, logExit } from '../util/index.tsx'; // functions to log and save errors and metadata from Link events.
 import {
@@ -53,14 +54,14 @@ const LinkButton: React.FC<Props> = (props: Props) => {
     logSuccess(metadata, props.userId);
     if (props.itemId != null) {
       // update mode: no need to exchange public token.
-      // Fetch the account and routing numbers (or processor token) again before marking the
-      // Item good, since some banks issue new ones after update mode and the old ones stop working.
+      // Fetch the account and routing numbers (or processor token) again, since some banks issue
+      // new ones after update mode and the old ones stop working. The login itself succeeded, so
+      // the Item is marked good even if this refresh fails.
       try {
         await refreshAuthByItem(props.itemId);
       } catch (e) {
         console.error('Error refreshing account numbers:', e);
-        setError('API_ERROR', 'Unable to refresh account and routing numbers');
-        return;
+        toast.error("Your account numbers couldn't be refreshed.");
       }
       await setItemState(props.itemId, 'good');
       getItemById(props.itemId, true);
