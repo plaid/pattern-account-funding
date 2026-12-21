@@ -58,8 +58,8 @@ router.post(
         linkTokenParams.webhook = webhookUrl;
       }
 
-      // identity is requested only where supported: putting it in products would block users
-      // whose bank doesn't support Identity and disable flows like Database Auth.
+      // identity is requested only where supported, so users whose bank doesn't support
+      // Identity can still link
       if (isIdentity && itemId == null) {
         linkTokenParams.required_if_supported_products = ['identity'];
       }
