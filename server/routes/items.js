@@ -32,21 +32,6 @@ const { DWOLLA_ACCESS_TOKEN } = process.env;
 const { DWOLLA_MASTER_ACCOUNT_ID } = process.env;
 const DWOLLA_BASE_URL = 'https://api-sandbox.dwolla.com';
 
-const itemNeedsUpdateError = () =>
-  Boom.boomify(
-    new Error(
-      'Your bank connection needs to be updated. Use Update Login before transferring funds.'
-    ),
-    { statusCode: 409 }
-  );
-
-// transfers from an Item that needs update mode may use stale account numbers and fail or be returned
-const assertItemIsGood = item => {
-  if (item.status !== 'good') {
-    throw itemNeedsUpdateError();
-  }
-};
-
 /**
  * First exchanges a public token for a private token via the Plaid API and
  * stores the newly created item in the DB.  Then fetches auth data or processor token and identity data from
@@ -274,7 +259,6 @@ router.post(
   '/makeTransfer',
   asyncWrapper(async (req, res) => {
     const { fundingSourceUrl, amount, itemId } = req.body;
-    assertItemIsGood(await retrieveItemById(itemId));
 
     const transferResponse = await axios.post(
       `${DWOLLA_BASE_URL}/transfers`,
@@ -448,9 +432,7 @@ router.post(
       });
     }
 
-    const item = await retrieveItemById(itemId);
-    assertItemIsGood(item);
-    const { plaid_access_token: accessToken } = item;
+    const { plaid_access_token: accessToken } = await retrieveItemById(itemId);
     const { RULESET_KEY } = process.env;
 
     if (!RULESET_KEY) {
@@ -480,29 +462,22 @@ router.post(
       ruleset_key: RULESET_KEY,
     };
 
-    let signalResponse;
-    let isLoginRequired;
-    try {
-      signalResponse = await plaid.signalEvaluate(signalRequest);
-      // the evaluation can still succeed, using older data, with a warning instead of an error
-      isLoginRequired = (signalResponse.warnings || []).some(
+    const signalResponse = await plaid.signalEvaluate(signalRequest);
+
+    // a login problem comes back as a warning, so handle it like an ITEM_LOGIN_REQUIRED webhook
+    if (
+      signalResponse.warnings?.some(
         warning => warning.warning_code === 'ITEM_LOGIN_REQUIRED'
+      )
+    ) {
+      await updateItemStatus(itemId, 'bad');
+      req.io.emit('ERROR', { itemId, errorCode: 'ITEM_LOGIN_REQUIRED' });
+      throw Boom.boomify(
+        new Error(
+          'Your bank connection needs to be updated. Use Update Login before transferring funds.'
+        ),
+        { statusCode: 409 }
       );
-    } catch (err) {
-      if (err.body?.error_code !== 'ITEM_LOGIN_REQUIRED') {
-        throw err;
-      }
-      isLoginRequired = true;
-    }
-    // this call is the app's only regular check of the Item, so handle a login error the same
-    // way as an ITEM_LOGIN_REQUIRED webhook
-    if (isLoginRequired) {
-      await updateItemStatus(item.id, 'bad');
-      req.io.emit('ERROR', {
-        itemId: item.id,
-        errorCode: 'ITEM_LOGIN_REQUIRED',
-      });
-      throw itemNeedsUpdateError();
     }
 
     const { ruleset } = signalResponse;
