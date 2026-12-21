@@ -431,7 +431,7 @@ router.post(
  * Deletes a single item and related accounts and transactions.
  * Also removes the item from the Plaid API
  * access_token associated with the Item is no longer valid
- * https://plaid.com/docs/#remove-item-request
+ * https://plaid.com/docs/api/items/#itemremove
  * @param {string} itemId the ID of the item.
  * @returns status of 204 if successful
  */
@@ -475,7 +475,7 @@ router.get(
  * -- This endpoint will only work in the sandbox enviornment --
  * Forces an Item into an ITEM_LOGIN_REQUIRED (bad) error state.
  * An ITEM_LOGIN_REQUIRED webhook will be fired after a call to this endpoint.
- * https://plaid.com/docs/#managing-item-states
+ * https://plaid.com/docs/api/sandbox/#sandboxitemreset_login
  *
  * @param {string} itemId the Plaid ID of the item.
  * @return {Object} the response from the Plaid API.
@@ -496,7 +496,7 @@ router.post(
     } catch (error) {
       if (error.statusCode === 400) {
         console.log(
-          'Ngrok webhook addresses are only valid for 2 hours and only during the session in which an item is created; for previously created items, no webhook will be received from the call to sandboxItemResetLogin. If your current session has been longer than 2 hours, restart your server to test the item reset login.  Otherwise, create a new item to test. For more information, see the troubleshooting guide in the readme file.'
+          'Each item is registered with the ngrok URL that was active when it was created. If that URL has changed (for example, you switched ngrok accounts), no webhook will be received from the call to sandboxItemResetLogin for previously created items; create a new item to test. For more information, see the troubleshooting guide in the readme file.'
         );
       }
       throw error;
