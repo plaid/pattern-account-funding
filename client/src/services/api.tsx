@@ -77,8 +77,6 @@ export const makeTransfer = (
 ) => api.post(`/items/makeTransfer`, { fundingSourceUrl, amount, itemId });
 
 // accounts
-export const getBalanceByItem = (itemId: number, accountId: string) =>
-  api.put(`/items/${itemId}/balance`, { accountId });
 export const evaluateTransferSignal = (
   itemId: number,
   accountId: string,

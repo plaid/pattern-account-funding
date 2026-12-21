@@ -91,6 +91,9 @@ const Transfers: React.FC<Props> = (props: Props) => {
 
       setSignalEvaluation(signalEval);
       setIsEvaluating(false);
+      if (signalEval.account != null) {
+        props.setAccount(signalEval.account);
+      }
 
       const outcome = signalEval.outcome?.toUpperCase();
 

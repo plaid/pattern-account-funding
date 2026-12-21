@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import axios from 'axios';
 import { Link, RouteComponentProps } from 'react-router-dom';
 import type { Plaid } from 'plaid';
 import { toast } from 'react-toastify';
@@ -17,11 +16,7 @@ import {
   useUsers,
   useInstitutions,
 } from '../services/index.js';
-import {
-  matchIdentityByUser,
-  getBalanceByItem,
-  getAppFundsByUser,
-} from '../services/api.tsx';
+import { matchIdentityByUser, getAppFundsByUser } from '../services/api.tsx';
 import Banner from './Banner.tsx';
 import { Callout } from './ui/Callout.tsx';
 import Item from './Item.tsx';
@@ -71,26 +66,6 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
     setAppFund(appFunds);
   }, []);
 
-  const getBalance = useCallback(async () => {
-    if (account != null && item != null) {
-      try {
-        const { data: newAccount } = await getBalanceByItem(
-          item.id,
-          account.plaid_account_id
-        );
-        setAccount(newAccount || {});
-      } catch (error) {
-        const response = axios.isAxiosError(error) ? error.response : undefined;
-        const errorMessage =
-          response?.data?.error_message ||
-          response?.data?.message ||
-          'Unable to retrieve account balance. Please try updating your login credentials.';
-        toast.error(errorMessage);
-        console.error('Error fetching balance:', error);
-      }
-    }
-  }, [account, item]);
-
   const userTransfer = async () => {
     if (account == null || item == null) {
       toast.error(
@@ -104,7 +79,6 @@ const UserPage = ({ match }: RouteComponentProps<RouteInfo>) => {
       );
       return;
     }
-    await getBalance();
     setShowTransfer(true);
   };
 

@@ -168,8 +168,8 @@ router.post(
       wire_routing: null,
     };
 
-    // balances will be null if not auth or identity, only until the first transfer is made
-    // and accounts/balance/get is called
+    // balances will be null if not auth or identity, only until the first transfer is
+    // evaluated with /signal/evaluate
     let balances = {
       available: null,
       current: null,
@@ -347,40 +347,6 @@ router.put(
 );
 
 /**
- * Updates balances on account
- *
- * @param {number} itemId the ID of the item.
- * @param {string} accountId the account id.
- * @returns {Object[]} an array containing a single account.
- */
-router.put(
-  '/:itemId/balance',
-  asyncWrapper(async (req, res) => {
-    const { itemId } = req.params;
-    const { accountId } = req.body;
-    const { plaid_access_token: accessToken } = await retrieveItemById(itemId);
-
-    const balanceRequest = {
-      access_token: accessToken,
-      options: {
-        account_ids: [accountId],
-      },
-    };
-
-    const balanceResponse = await plaid.accountsBalanceGet(balanceRequest);
-    const account = balanceResponse.accounts[0];
-
-    const updatedAccount = await updateBalances(
-      accountId,
-      account.balances.current,
-      account.balances.available
-    );
-
-    res.json(updatedAccount[0]);
-  })
-);
-
-/**
  * Re-fetches the account and routing numbers (or, in processor mode, a new processor token
  * and Dwolla funding source) after the Item goes through update mode. Some banks, such as
  * Chase, issue new tokenized account numbers when consent is renewed after it was revoked
@@ -494,6 +460,20 @@ router.post(
     const isAccepted = outcome?.toUpperCase() === 'ACCEPT';
     const coreAttributes = signalResponse.core_attributes || {};
 
+    // /signal/evaluate already returns real-time balances, so store those instead of
+    // paying for a separate /accounts/balance/get call
+    let account = null;
+    if (
+      coreAttributes.available_balance != null ||
+      coreAttributes.current_balance != null
+    ) {
+      [account] = await updateBalances(
+        accountId,
+        coreAttributes.current_balance,
+        coreAttributes.available_balance
+      );
+    }
+
     // Return the complete signal evaluation result
     res.json({
       is_accepted: isAccepted,
@@ -504,6 +484,7 @@ router.post(
       ruleset,
       scores: signalResponse.scores,
       warnings: signalResponse.warnings,
+      account: account && sanitizeAccounts(account)[0],
     });
   })
 );
