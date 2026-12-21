@@ -385,7 +385,8 @@ router.put(
       });
       const processorToken = processorTokenResponse.processor_token;
 
-      await removeDwollaFundingSource(account.funding_source_url);
+      // create and save the new funding source before removing the old one, so a failure
+      // partway through never leaves the account pointing at a removed funding source
       const fundingSourceUrl = await createDwollaCustomerFundingSource(
         account,
         account.cust_url,
@@ -396,6 +397,14 @@ router.put(
         processorToken,
         fundingSourceUrl
       );
+      try {
+        await removeDwollaFundingSource(account.funding_source_url);
+      } catch (err) {
+        console.error(
+          `Unable to remove old Dwolla funding source ${account.funding_source_url}:`,
+          err.response?.data || err.message
+        );
+      }
     }
 
     res.json(sanitizeAccounts(updatedAccount));
