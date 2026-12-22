@@ -1,18 +1,15 @@
-$white: #ffffff;
-$black100: #fafafa;
-$black200: #f6f6f6;
-$black400: #dcdcdc;
-$black600: #949494;
-$black800: #545454;
-$black1000: #111111;
-$red800: #f44e66;
-$blue600: #63daff;
+$white: var(--color-white);
+$sky200: var(--color-sky-200);
+$sky400: var(--color-sky-400);
+$sky800: var(--color-sky-800);
+$sky1000: var(--color-sky-1000);
+$red: var(--color-product-red-600);
 
 $unit: 0.5rem;
-$border: 1px solid $black200;
-$border-radius: 0.125rem;
-$shadow-xsmall: 0 0.125rem 0.25rem 0 rgba(17, 17, 17, 0.08);
-$shadow-medium: 0 0.5rem 1rem 0 rgba(17, 17, 17, 0.08);
+$border: 1px solid $sky200;
+$border-radius: 0.5rem;
+$shadow-xsmall: 0 0.125rem 0.25rem 0 rgba(0, 23, 46, 0.08);
+$shadow-medium: 0 0.5rem 1rem 0 rgba(0, 23, 46, 0.08);
 /*
 
 
@@ -38,7 +35,7 @@ shared styles
 */
 .bottom-border-content {
   overflow: hidden;
-  border-bottom: 1px solid $black1000;
+  border-bottom: 1px solid $sky1000;
   margin-bottom: 4 * $unit;
   padding-bottom: 4 * $unit;
 }
@@ -62,7 +59,7 @@ shared styles
   text-transform: uppercase;
   font-size: 2 * $unit;
   margin-bottom: 0;
-  color: $black800;
+  color: $sky800;
   font-family: 'Inconsolata';
 }
 
@@ -87,11 +84,11 @@ shared styles
 }
 
 .Toastify__toast--error.toast__background {
-  background: $red800;
+  background: $red;
 }
 
 .toast__body {
-  color: $black1000;
+  color: $sky1000;
   font-size: 2 * $unit;
   white-space: pre-line;
   padding-left: $unit;
@@ -102,7 +99,7 @@ shared styles
 }
 
 h3 {
-  color: $black1000;
+  color: $sky1000;
   letter-spacing: -0.28px;
   font-weight: bold;
 
@@ -226,7 +223,7 @@ Add User Form
     margin-bottom: 2 * $unit;
 
     input::placeholder {
-      color: #999;
+      color: $sky800;
       opacity: 1;
     }
   }
@@ -280,7 +277,7 @@ p.account-dollars {
   font-size: 2rem;
   font-weight: 600;
   margin: 0.25rem 0 0;
-  color: $black1000;
+  color: $sky1000;
 }
 
 .transfer-funds__button-container {
@@ -329,9 +326,9 @@ Bank Account Identity Data Results
   margin-bottom: 3 * $unit;
 
   &--success {
-    background-color: #e6f4ea;
-    border-color: #34a853;
-    color: #1e7e34;
+    background-color: var(--color-product-green-200);
+    border-color: var(--color-product-green-500);
+    color: var(--color-product-green-700);
   }
 }
 
@@ -351,7 +348,7 @@ Bank Account Identity Data Results
   td {
     text-align: left;
     padding: 1.5 * $unit 2 * $unit;
-    border-bottom: 1px solid $black200;
+    border-bottom: 1px solid $sky200;
     font-size: 0.875rem;
   }
 
@@ -359,7 +356,7 @@ Bank Account Identity Data Results
     font-weight: 700;
     text-transform: uppercase;
     font-size: 0.75rem;
-    color: $black800;
+    color: $sky800;
     font-family: 'Inconsolata';
   }
 
@@ -380,13 +377,13 @@ Bank Account Identity Data Results
   font-weight: 600;
 
   &--pass {
-    background-color: #e6f4ea;
-    color: #1e7e34;
+    background-color: var(--color-product-green-200);
+    color: var(--color-product-green-700);
   }
 
   &--fail {
-    background-color: #fce8e6;
-    color: #c5221f;
+    background-color: var(--color-product-red-200);
+    color: var(--color-product-red-700);
   }
 }
 

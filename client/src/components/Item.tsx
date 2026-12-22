@@ -139,11 +139,11 @@ const Item: React.FC<Props> = (props: Props) => {
                 <h3 className="heading">Status</h3>
                 <div className="update-mode__note">
                   {isGoodState ? (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-400 text-blue-900">
+                    <span className="inline-flex items-center px-2 py-1 rounded-lg text-xs font-medium bg-sky-200 text-sky-1000">
                       Connected
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-red-200 text-red-900">
+                    <span className="inline-flex items-center px-2 py-1 rounded-lg text-xs font-medium bg-product-red-200 text-product-red-700">
                       Login Required
                     </span>
                   )}

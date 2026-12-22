@@ -190,7 +190,7 @@ const Transfers: React.FC<Props> = (props: Props) => {
               width: '40px',
               height: '40px',
               border: '4px solid #f3f3f3',
-              borderTop: '4px solid #3498db',
+              borderTop: '4px solid var(--color-sky-700)',
               borderRadius: '50%',
               animation: 'spin 1s linear infinite',
               marginTop: '1rem',
@@ -223,7 +223,7 @@ const Transfers: React.FC<Props> = (props: Props) => {
                 <pre
                   style={{
                     fontSize: '0.85rem',
-                    backgroundColor: '#f5f5f5',
+                    backgroundColor: 'var(--color-sky-100)',
                     padding: '1rem',
                     borderRadius: '4px',
                     overflow: 'auto',
@@ -257,7 +257,7 @@ const Transfers: React.FC<Props> = (props: Props) => {
                 <pre
                   style={{
                     fontSize: '0.85rem',
-                    backgroundColor: '#f5f5f5',
+                    backgroundColor: 'var(--color-sky-100)',
                     padding: '1rem',
                     borderRadius: '4px',
                     overflow: 'auto',
