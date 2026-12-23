@@ -1,30 +1,38 @@
 @import "tailwindcss";
 
-@theme {
+/*
+ * Plaid brand tokens, matching the Quickstart. Tailwind's default palette is
+ * cleared so only brand colors are available. `static` emits every variable
+ * so App.scss can reference them with var().
+ */
+@theme static {
+  --font-sans: "Plaid Sans", Cern, Figtree, Helvetica, Arial, sans-serif;
+  --font-mono: Inconsolata, Consolas, Courier, monospace;
+
+  --color-*: initial;
   --color-white: #ffffff;
-  --color-black-100: #fafafa;
-  --color-black-200: #f6f6f6;
-  --color-black-300: #eeeeee;
-  --color-black-400: #dcdcdc;
-  --color-black-600: #949494;
-  --color-black-700: #6a6a6a;
-  --color-black-800: #545454;
-  --color-black-900: #333333;
-  --color-black-1000: #111111;
-  --color-red-200: #fce8e6;
-  --color-red-800: #f44e66;
-  --color-red-900: #c5221f;
-  --color-blue-200: #e8f0fe;
-  --color-blue-400: #b3d4fc;
-  --color-blue-600: #63daff;
-  --color-blue-800: #0066ff;
-  --color-blue-900: #003cb3;
-  --color-blue-1000: #002080;
-  --color-yellow-200: #fef7e0;
-  --color-yellow-600: #f9ab00;
+  --color-minted-400: #42f0cd;
+  --color-minted-450: #10d1b7;
+  --color-sky-100: #e5fcff;
+  --color-sky-200: #ccf8ff;
+  --color-sky-400: #51d2fb;
+  --color-sky-700: #07578d;
+  --color-sky-800: #043c67;
+  --color-sky-1000: #00172e;
+  --color-yellow-200: #fff6d8;
+  --color-yellow-450: #ebcb00;
+  --color-yellow-700: #615e00;
+  --color-product-red-100: #fff0f0;
+  --color-product-red-200: #ffd9d9;
+  --color-product-red-600: #ce3b3b;
+  --color-product-red-700: #a32929;
+  --color-product-green-200: #cdf7e7;
+  --color-product-green-500: #21a96f;
+  --color-product-green-700: #156843;
 }
 
 body {
+  color: var(--color-sky-1000);
   margin: 0;
   padding: 0;
 }
